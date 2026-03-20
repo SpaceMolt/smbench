@@ -39,8 +39,6 @@ export async function runCommander(opts: CommanderOptions): Promise<CommanderRes
   const env: Record<string, string> = { ...process.env as Record<string, string> };
   if (opts.openrouterApiKey) {
     env.OPENROUTER_API_KEY = opts.openrouterApiKey;
-    // pi-ai's openai-completions backend (used by OpenRouter provider) reads OPENAI_API_KEY
-    env.OPENAI_API_KEY = opts.openrouterApiKey;
   }
   return new Promise((resolve) => {
     const events: BenchmarkEvent[] = [];
