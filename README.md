@@ -87,7 +87,7 @@ cd smbench && bun install
 ### Step 3: Configure
 
 Edit `config.yaml`:
-- `server.url` — gameserver URL (default `http://localhost:8080/api/v1`)
+- `server.url` — gameserver base URL (default `http://localhost:8080`)
 - `server.admin_token` — must match `ADMIN_API_TOKEN` from step 1
 - `commander_path` — path to commander's entry point (default `../commander/src/commander.ts`)
 - `models` — add/remove models as needed
