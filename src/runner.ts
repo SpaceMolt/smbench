@@ -217,13 +217,12 @@ async function main(): Promise<void> {
       for (let run = 1; run <= runsPerScenario; run++) {
         console.log(`    Run ${run}/${runsPerScenario}...`);
 
-        // Reset server state
+        // Reset server state (non-fatal — endpoint may not exist)
         try {
           await admin.reset();
           console.log(`    Server reset OK`);
         } catch (err) {
-          console.error(`    Server reset failed: ${err}`);
-          continue;
+          console.log(`    Server reset skipped: ${(err as Error).message?.includes("404") ? "endpoint not available" : err}`);
         }
 
         // Determine max ticks from scenario (default 200)
@@ -247,6 +246,9 @@ async function main(): Promise<void> {
         });
 
         console.log(`    Commander exited (code=${result.exitCode}, events=${result.events.length})`);
+        if (result.stderr) {
+          console.log(`    Commander stderr: ${result.stderr.slice(0, 500)}`);
+        }
 
         // Get player stats from server
         let playerStats: Record<string, unknown> = {};

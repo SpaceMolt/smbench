@@ -31,23 +31,23 @@ export async function runCommander(opts: CommanderOptions): Promise<CommanderRes
   const args = [
     "run", opts.commanderPath,
     "--model", opts.model,
-    "--benchmark",
-    "--max-ticks", String(opts.maxTicks),
-    "--scenario", opts.scenarioPath,
+    "--file", opts.scenarioPath,
     "--url", opts.serverUrl,
     "--session", opts.session,
-    "--openrouter",
   ];
 
   const env: Record<string, string> = { ...process.env as Record<string, string> };
   if (opts.openrouterApiKey) {
     env.OPENROUTER_API_KEY = opts.openrouterApiKey;
+    // pi-ai's openai-completions backend (used by OpenRouter provider) reads OPENAI_API_KEY
+    env.OPENAI_API_KEY = opts.openrouterApiKey;
   }
   return new Promise((resolve) => {
     const events: BenchmarkEvent[] = [];
     let stderr = "";
 
-    const child = spawn("bun", args, {
+    const bunPath = process.execPath || "bun";
+    const child = spawn(bunPath, args, {
       env,
       stdio: ["ignore", "pipe", "pipe"],
     });
