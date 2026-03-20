@@ -57,6 +57,9 @@ export async function runCommander(opts: CommanderOptions): Promise<CommanderRes
       stdio: ["ignore", "pipe", "pipe"],
     });
 
+    // Prevent uncaught EPERM from crashing when sandbox blocks kill()
+    child.on("error", () => {});
+
     const rl = createInterface({ input: child.stdout! });
     rl.on("line", (line) => {
       try {
@@ -73,13 +76,18 @@ export async function runCommander(opts: CommanderOptions): Promise<CommanderRes
       stderr += data.toString();
     });
 
+    let timedOut = false;
     const timeout = setTimeout(() => {
-      child.kill("SIGTERM");
+      timedOut = true;
+      // In sandboxed environments, kill() may be blocked. Use disconnect as fallback.
+      try { child.kill("SIGTERM"); } catch {}
+      // If kill fails, resolve anyway so the runner doesn't hang forever.
+      resolve({ events, exitCode: null, stderr: stderr + "\n[smbench] Timeout reached" });
     }, opts.timeoutMs);
 
     child.on("close", (code) => {
       clearTimeout(timeout);
-      resolve({ events, exitCode: code, stderr });
+      if (!timedOut) resolve({ events, exitCode: code, stderr });
     });
   });
 }
