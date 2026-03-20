@@ -2,6 +2,7 @@
 // SMBench Runner — orchestrates benchmark runs across models and scenarios.
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
+import { homedir } from "os";
 import { join, resolve, dirname } from "path";
 import { parse as parseYaml } from "yaml";
 import { createAdminClient } from "./lib/admin-client.js";
@@ -140,6 +141,23 @@ function saveTranscript(
   writeFileSync(join(dir, `${scenarioId}-r${run}.jsonl`), lines.join("\n") + "\n");
 }
 
+// ─── Key file fallback (for sandboxed envs where process.env is empty) ───
+
+const KEY_FILE_PATHS = [
+  "/private/tmp/.smbench-openrouter-key",
+  join(homedir(), ".smbench-openrouter-key"),
+];
+
+function tryReadKeyFile(): string | undefined {
+  for (const p of KEY_FILE_PATHS) {
+    try {
+      const key = readFileSync(p, "utf-8").trim();
+      if (key) return key;
+    } catch { /* not found */ }
+  }
+  return undefined;
+}
+
 // ─── Main ────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -241,7 +259,7 @@ async function main(): Promise<void> {
           maxTicks,
           serverUrl: commanderUrl,
           session: sessionName,
-          openrouterApiKey: process.env.OPENROUTER_API_KEY,
+          openrouterApiKey: process.env.OPENROUTER_API_KEY || tryReadKeyFile(),
           timeoutMs,
         });
 

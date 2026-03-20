@@ -2,6 +2,7 @@
 
 import { spawn } from "child_process";
 import { createInterface } from "readline";
+import { readFileSync, writeFileSync } from "fs";
 
 export interface CommanderOptions {
   commanderPath: string;
@@ -36,9 +37,15 @@ export async function runCommander(opts: CommanderOptions): Promise<CommanderRes
     "--session", opts.session,
   ];
 
+  // Build env for child process. In sandboxed environments (nono), process.env
+  // may be empty — fall back to reading API key from a dotenv file.
   const env: Record<string, string> = { ...process.env as Record<string, string> };
   if (opts.openrouterApiKey) {
     env.OPENROUTER_API_KEY = opts.openrouterApiKey;
+  }
+  // Ensure PATH is set for child process to find dependencies
+  if (!env.PATH) {
+    env.PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin";
   }
   return new Promise((resolve) => {
     const events: BenchmarkEvent[] = [];
