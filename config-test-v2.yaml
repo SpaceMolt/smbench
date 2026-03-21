@@ -1,0 +1,17 @@
+server:
+  url: http://localhost:8092
+  admin_token: ""
+  tick_rate: 2
+
+commander_path: /Users/ian/dev/spacemolt/commander/src/commander.ts
+scenarios_dir: /Users/ian/dev/spacemolt/smbench/scenarios
+
+models:
+  - id: openrouter/meta-llama/llama-4-scout
+    label: "Llama 4 Scout"
+    category: "test"
+
+scenarios:
+  - s1-bootstrap-grind
+
+runs_per_scenario: 1
