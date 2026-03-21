@@ -35,6 +35,7 @@ export async function runCommander(opts: CommanderOptions): Promise<CommanderRes
     "--file", opts.scenarioPath,
     "--url", opts.serverUrl,
     "--session", opts.session,
+    "--benchmark",
   ];
 
   // Build env for child process. In sandboxed environments (nono), process.env
