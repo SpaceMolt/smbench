@@ -186,6 +186,14 @@ function parsePort(url: string): number {
   }
 }
 
+// ─── Derive output dir name from config filename ────────────
+
+function configOutputDir(baseDir: string, configPath: string): string {
+  // config-qwen3-32b.yaml → qwen3-32b
+  const base = configPath.replace(/^.*\//, "").replace(/^config-?/, "").replace(/\.yaml$/, "") || "default";
+  return join(baseDir, base);
+}
+
 // ─── Run a single config ────────────────────────────────────
 
 async function runConfig(
@@ -201,6 +209,7 @@ async function runConfig(
   const runsPerScenario = cli.overrideRuns || config.runs_per_scenario || 2;
   const commanderPath = config.commander_path;
   const scenariosDir = config.scenarios_dir || "scenarios";
+  const outputDir = configOutputDir(cli.outputDir, configPath);
 
   if (!commanderPath) {
     console.error("Error: commander_path is required in config (path to commander's src/commander.ts)");
@@ -259,6 +268,7 @@ async function runConfig(
     }
   }
 
+  console.log(`  Output: ${outputDir}`);
   console.log(`  Server: ${serverUrl}`);
   console.log(`  Commander: ${commanderPath}`);
   console.log(`  Models: ${models.length}`);
@@ -270,7 +280,7 @@ async function runConfig(
   }
   console.log("");
 
-  mkdirSync(cli.outputDir, { recursive: true });
+  mkdirSync(outputDir, { recursive: true });
 
   const allModelResults: ModelResult[] = [];
 
@@ -338,7 +348,7 @@ async function runConfig(
           }
 
           // Save JSONL transcript (scrubbed)
-          saveTranscript(cli.outputDir, model.id, scenarioId, run, result.events);
+          saveTranscript(outputDir, model.id, scenarioId, run, result.events);
 
           // Score the run
           const runScore = scoreRun(scenarioId, result.events, playerStats);
@@ -376,6 +386,24 @@ async function runConfig(
     if (llmProcess) await stopServer(llmProcess);
   }
 
+  // ─── Generate per-config report ───────────────────────────
+  if (allModelResults.length > 0) {
+    const report: BenchmarkReport = {
+      benchmarkVersion: "1.0.0",
+      timestamp: new Date().toISOString(),
+      serverVersion: "unknown",
+      models: allModelResults,
+    };
+
+    const jsonPath = join(outputDir, "results.json");
+    const mdPath = join(outputDir, "results.md");
+
+    generateJsonReport(report, jsonPath);
+    generateMarkdownReport(report, mdPath);
+
+    console.log(`\n  Results written to: ${outputDir}`);
+  }
+
   return allModelResults;
 }
 
@@ -396,49 +424,25 @@ async function main(): Promise<void> {
     process.exit(143);
   });
 
-  const allModelResults: ModelResult[] = [];
+  let totalConfigs = 0;
+  let totalResults = 0;
 
   for (const configPath of cli.configPaths) {
     console.log(`\n${"#".repeat(60)}`);
     console.log(`CONFIG: ${configPath}`);
     console.log(`${"#".repeat(60)}`);
 
+    totalConfigs++;
     const results = await runConfig(configPath, cli);
-    allModelResults.push(...results);
+    totalResults += results.length;
   }
-
-  if (allModelResults.length === 0) {
-    console.log("\nNo results to report.");
-    return;
-  }
-
-  // Generate reports
-  const report: BenchmarkReport = {
-    benchmarkVersion: "1.0.0",
-    timestamp: new Date().toISOString(),
-    serverVersion: "unknown",
-    models: allModelResults,
-  };
-
-  const jsonPath = join(cli.outputDir, "results.json");
-  const mdPath = join(cli.outputDir, "results.md");
-
-  generateJsonReport(report, jsonPath);
-  generateMarkdownReport(report, mdPath);
 
   console.log(`\n${"=".repeat(60)}`);
   console.log("BENCHMARK COMPLETE");
   console.log(`${"=".repeat(60)}`);
-  console.log(`Results written to:`);
-  console.log(`  JSON: ${jsonPath}`);
-  console.log(`  Markdown: ${mdPath}`);
-
-  // Print leaderboard
-  console.log("\nLeaderboard:");
-  const sorted = [...allModelResults].sort((a, b) => b.compositeScore - a.compositeScore);
-  sorted.forEach((m, i) => {
-    console.log(`  ${i + 1}. ${m.model.label} — ${m.compositeScore.toFixed(1)}`);
-  });
+  console.log(`  Configs run: ${totalConfigs}`);
+  console.log(`  Models scored: ${totalResults}`);
+  console.log(`  Results in: ${cli.outputDir}/`);
 }
 
 main().catch((err) => {
