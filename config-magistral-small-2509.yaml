@@ -1,0 +1,25 @@
+server:
+  url: http://localhost:8090
+  admin_token: benchmark-admin-token
+  tick_rate: 2
+
+commander_path: ../commander/src/commander.ts
+scenarios_dir: scenarios
+
+llm:
+  base_url: http://localhost:8081/v1
+  serve: "llama-server -m ~/Library/Caches/llama.cpp/mistralai_Magistral-Small-2509-GGUF_Magistral-Small-2509-Q4_K_M.gguf --port 8081"
+
+models:
+  - id: ollama/magistral-small-2509
+    label: "Magistral Small 2509"
+    category: local
+
+scenarios:
+  - s1-bootstrap-grind
+  - s2-navigation
+  - s3-trading
+  - s5-combat
+  - s6-mission-runner
+
+runs_per_scenario: 2

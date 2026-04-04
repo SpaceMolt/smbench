@@ -1,0 +1,25 @@
+server:
+  url: http://localhost:8090
+  admin_token: benchmark-admin-token
+  tick_rate: 2
+
+commander_path: ../commander/src/commander.ts
+scenarios_dir: scenarios
+
+llm:
+  base_url: http://localhost:8081/v1
+  serve: "llama-server -m ~/Library/Caches/llama.cpp/bartowski_DeepSeek-R1-Distill-Qwen-32B-GGUF_DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf --port 8081"
+
+models:
+  - id: ollama/deepseek-r1-distill-qwen-32b
+    label: "DeepSeek R1 Distill Qwen 32B"
+    category: local
+
+scenarios:
+  - s1-bootstrap-grind
+  - s2-navigation
+  - s3-trading
+  - s5-combat
+  - s6-mission-runner
+
+runs_per_scenario: 2

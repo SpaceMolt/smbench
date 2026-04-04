@@ -12,6 +12,7 @@ export interface CommanderOptions {
   serverUrl: string;
   session: string;
   openrouterApiKey?: string;
+  llmBaseUrl?: string;
   timeoutMs: number;
 }
 
@@ -43,6 +44,9 @@ export async function runCommander(opts: CommanderOptions): Promise<CommanderRes
   const env: Record<string, string> = { ...process.env as Record<string, string> };
   if (opts.openrouterApiKey) {
     env.OPENROUTER_API_KEY = opts.openrouterApiKey;
+  }
+  if (opts.llmBaseUrl) {
+    env.OLLAMA_BASE_URL = opts.llmBaseUrl;
   }
   // Ensure PATH is set for child process to find dependencies
   if (!env.PATH) {

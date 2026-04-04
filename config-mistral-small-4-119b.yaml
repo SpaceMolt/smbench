@@ -1,0 +1,25 @@
+server:
+  url: http://localhost:8090
+  admin_token: benchmark-admin-token
+  tick_rate: 2
+
+commander_path: ../commander/src/commander.ts
+scenarios_dir: scenarios
+
+llm:
+  base_url: http://localhost:8081/v1
+  serve: "llama-server -m ~/Library/Caches/llama.cpp/unsloth_Mistral-Small-4-119B-2603-GGUF_UD-Q4_K_M_Mistral-Small-4-119B-2603-UD-Q4_K_M-00001-of-00003.gguf --port 8081"
+
+models:
+  - id: ollama/mistral-small-4-119b
+    label: "Mistral Small 4 119B"
+    category: local
+
+scenarios:
+  - s1-bootstrap-grind
+  - s2-navigation
+  - s3-trading
+  - s5-combat
+  - s6-mission-runner
+
+runs_per_scenario: 2

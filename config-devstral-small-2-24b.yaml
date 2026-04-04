@@ -1,0 +1,25 @@
+server:
+  url: http://localhost:8090
+  admin_token: benchmark-admin-token
+  tick_rate: 2
+
+commander_path: ../commander/src/commander.ts
+scenarios_dir: scenarios
+
+llm:
+  base_url: http://localhost:8081/v1
+  serve: "llama-server -m ~/Library/Caches/llama.cpp/unsloth_Devstral-Small-2-24B-Instruct-2512-GGUF_Devstral-Small-2-24B-Instruct-2512-Q4_K_M.gguf --port 8081"
+
+models:
+  - id: ollama/devstral-small-2-24b
+    label: "Devstral Small 2 24B"
+    category: local
+
+scenarios:
+  - s1-bootstrap-grind
+  - s2-navigation
+  - s3-trading
+  - s5-combat
+  - s6-mission-runner
+
+runs_per_scenario: 2

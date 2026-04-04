@@ -9,6 +9,8 @@ import { createAdminClient } from "./lib/admin-client.js";
 import { runCommander, type BenchmarkEvent } from "./lib/process.js";
 import { scoreRun, aggregateScores, type RunScore, type AggregateScore } from "./lib/scorer.js";
 import { generateJsonReport, generateMarkdownReport, type ModelResult, type BenchmarkReport } from "./lib/report.js";
+import { startLlmServer, startGameserver, stopServer } from "./lib/server-lifecycle.js";
+import type { ChildProcess } from "child_process";
 
 // ─── Config ──────────────────────────────────────────────────
 
@@ -18,12 +20,18 @@ interface ModelConfig {
   category: string;
 }
 
+interface LlmConfig {
+  base_url: string;
+  serve?: string;
+}
+
 interface BenchmarkConfig {
   server: {
     url: string;
     admin_token: string;
     tick_rate: number;
   };
+  llm?: LlmConfig;
   models: ModelConfig[];
   scenarios: string[];
   runs_per_scenario: number;
@@ -38,24 +46,27 @@ function printUsage(): void {
 SMBench Runner — SpaceMolt AI Benchmark
 
 Usage:
-  bun run src/runner.ts --config <path> [options]
+  bun run src/runner.ts --config <path...> [options]
 
 Options:
-  --config <path>     Path to benchmark config YAML (required)
-  --output <dir>      Output directory for results (default: results/)
-  --model <id>        Run only this model (skip others in config)
-  --scenario <name>   Run only this scenario
-  --runs <N>          Override runs_per_scenario from config
-  --help              Show this help
+  --config <path...>    Path(s) to benchmark config YAML (required, accepts multiple)
+  --gameserver <path>   Path to gameserver Go project (auto-starts/stops per config)
+  --output <dir>        Output directory for results (default: results/)
+  --model <id>          Run only this model (skip others in config)
+  --scenario <name>     Run only this scenario
+  --runs <N>            Override runs_per_scenario from config
+  --help                Show this help
 
 Examples:
   bun run src/runner.ts --config config.yaml
+  bun run src/runner.ts --config config-qwen3-32b.yaml config-llama-31-8b.yaml --gameserver ../gameserver
   bun run src/runner.ts --config config.yaml --model anthropic/claude-sonnet-4-6 --scenario s1-bootstrap-grind
 `);
 }
 
 interface CLIArgs {
-  configPath: string;
+  configPaths: string[];
+  gameserverPath?: string;
   outputDir: string;
   filterModel?: string;
   filterScenario?: string;
@@ -64,7 +75,8 @@ interface CLIArgs {
 
 function parseArgs(): CLIArgs | null {
   const args = process.argv.slice(2);
-  let configPath = "";
+  const configPaths: string[] = [];
+  let gameserverPath: string | undefined;
   let outputDir = "results";
   let filterModel: string | undefined;
   let filterScenario: string | undefined;
@@ -73,7 +85,13 @@ function parseArgs(): CLIArgs | null {
   for (let i = 0; i < args.length; i++) {
     switch (args[i]) {
       case "--config":
-        configPath = args[++i] || "";
+        // Consume all following args that don't start with -- as config paths
+        while (i + 1 < args.length && !args[i + 1].startsWith("--")) {
+          configPaths.push(args[++i]);
+        }
+        break;
+      case "--gameserver":
+        gameserverPath = args[++i];
         break;
       case "--output":
         outputDir = args[++i] || outputDir;
@@ -94,13 +112,13 @@ function parseArgs(): CLIArgs | null {
     }
   }
 
-  if (!configPath) {
+  if (configPaths.length === 0) {
     console.error("Error: --config is required");
     printUsage();
     return null;
   }
 
-  return { configPath, outputDir, filterModel, filterScenario, overrideRuns };
+  return { configPaths, gameserverPath, outputDir, filterModel, filterScenario, overrideRuns };
 }
 
 // ─── Transcript saving ──────────────────────────────────────
@@ -158,18 +176,27 @@ function tryReadKeyFile(): string | undefined {
   return undefined;
 }
 
-// ─── Main ────────────────────────────────────────────────────
+// ─── Parse port from server URL ─────────────────────────────
 
-async function main(): Promise<void> {
-  const cli = parseArgs();
-  if (!cli) process.exit(1);
+function parsePort(url: string): number {
+  try {
+    return parseInt(new URL(url).port, 10) || 8080;
+  } catch {
+    return 8080;
+  }
+}
 
-  // Load config
-  const configText = readFileSync(cli.configPath, "utf-8");
+// ─── Run a single config ────────────────────────────────────
+
+async function runConfig(
+  configPath: string,
+  cli: CLIArgs,
+): Promise<ModelResult[]> {
+  const configText = readFileSync(configPath, "utf-8");
   const config = parseYaml(configText) as BenchmarkConfig;
 
   const serverUrl = config.server.url.replace(/\/$/, "");
-  const commanderUrl = `${serverUrl}/api/v2`; // Commander uses HTTP API v2
+  const commanderUrl = `${serverUrl}/api/v2`;
   const adminToken = config.server.admin_token;
   const runsPerScenario = cli.overrideRuns || config.runs_per_scenario || 2;
   const commanderPath = config.commander_path;
@@ -177,18 +204,47 @@ async function main(): Promise<void> {
 
   if (!commanderPath) {
     console.error("Error: commander_path is required in config (path to commander's src/commander.ts)");
-    process.exit(1);
+    return [];
   }
 
+  // ─── Start servers ──────────────────────────────────────
+  let llmProcess: ChildProcess | undefined;
+  let gameserverProcess: ChildProcess | undefined;
+
+  try {
+    // Start LLM server if config specifies one
+    if (config.llm?.serve) {
+      llmProcess = await startLlmServer(config.llm.serve, config.llm.base_url);
+    }
+
+    // Start gameserver if --gameserver was provided
+    if (cli.gameserverPath) {
+      const port = parsePort(serverUrl);
+      gameserverProcess = await startGameserver(
+        cli.gameserverPath,
+        port,
+        adminToken,
+        config.server.tick_rate || 2,
+      );
+    }
+  } catch (err) {
+    console.error(`[smbench] Failed to start servers for ${configPath}: ${(err as Error).message}`);
+    if (llmProcess) await stopServer(llmProcess);
+    if (gameserverProcess) await stopServer(gameserverProcess);
+    return [];
+  }
+
+  // ─── Run benchmarks ─────────────────────────────────────
   const admin = createAdminClient(serverUrl, adminToken);
 
-  // Filter models and scenarios
   let models = config.models;
   if (cli.filterModel) {
     models = models.filter((m) => m.id === cli.filterModel);
     if (models.length === 0) {
       console.error(`Model not found: ${cli.filterModel}`);
-      process.exit(1);
+      if (llmProcess) await stopServer(llmProcess);
+      if (gameserverProcess) await stopServer(gameserverProcess);
+      return [];
     }
   }
 
@@ -197,117 +253,163 @@ async function main(): Promise<void> {
     scenarios = scenarios.filter((s) => s === cli.filterScenario);
     if (scenarios.length === 0) {
       console.error(`Scenario not found: ${cli.filterScenario}`);
-      process.exit(1);
+      if (llmProcess) await stopServer(llmProcess);
+      if (gameserverProcess) await stopServer(gameserverProcess);
+      return [];
     }
   }
 
-  console.log(`SMBench Runner starting`);
   console.log(`  Server: ${serverUrl}`);
   console.log(`  Commander: ${commanderPath}`);
   console.log(`  Models: ${models.length}`);
   console.log(`  Scenarios: ${scenarios.length}`);
   console.log(`  Runs per scenario: ${runsPerScenario}`);
   console.log(`  Total runs: ${models.length * scenarios.length * runsPerScenario}`);
+  if (config.llm?.base_url) {
+    console.log(`  LLM endpoint: ${config.llm.base_url}`);
+  }
   console.log("");
 
-  // Ensure output directory exists
   mkdirSync(cli.outputDir, { recursive: true });
 
   const allModelResults: ModelResult[] = [];
 
-  for (const model of models) {
-    console.log(`\n${"=".repeat(60)}`);
-    console.log(`MODEL: ${model.label} (${model.id})`);
-    console.log(`${"=".repeat(60)}`);
+  try {
+    for (const model of models) {
+      console.log(`\n${"=".repeat(60)}`);
+      console.log(`MODEL: ${model.label} (${model.id})`);
+      console.log(`${"=".repeat(60)}`);
 
-    const scenarioResults: Record<string, AggregateScore> = {};
+      const scenarioResults: Record<string, AggregateScore> = {};
 
-    for (const scenarioId of scenarios) {
-      const scenarioPath = resolve(scenariosDir, `${scenarioId}.md`);
-      if (!existsSync(scenarioPath)) {
-        console.error(`  Scenario file not found: ${scenarioPath}`);
-        continue;
+      for (const scenarioId of scenarios) {
+        const scenarioPath = resolve(scenariosDir, `${scenarioId}.md`);
+        if (!existsSync(scenarioPath)) {
+          console.error(`  Scenario file not found: ${scenarioPath}`);
+          continue;
+        }
+
+        console.log(`\n  Scenario: ${scenarioId}`);
+        const runs: RunScore[] = [];
+
+        for (let run = 1; run <= runsPerScenario; run++) {
+          console.log(`    Run ${run}/${runsPerScenario}...`);
+
+          // Reset server state (non-fatal — endpoint may not exist)
+          try {
+            await admin.reset();
+            console.log(`    Server reset OK`);
+          } catch (err) {
+            console.log(`    Server reset skipped: ${(err as Error).message?.includes("404") ? "endpoint not available" : err}`);
+          }
+
+          // Determine max ticks from scenario (default 200)
+          const scenarioContent = readFileSync(scenarioPath, "utf-8");
+          const tickMatch = scenarioContent.match(/(\d+)\s+ticks/);
+          const maxTicks = tickMatch ? parseInt(tickMatch[1], 10) : 200;
+
+          // Run commander
+          const sessionName = `bench-${model.id.replace(/\//g, "-")}-${scenarioId}-r${run}`;
+          const timeoutMs = maxTicks * (config.server.tick_rate || 2) * 1000 * 2; // 2x safety margin
+
+          const result = await runCommander({
+            commanderPath,
+            model: model.id,
+            scenarioPath,
+            maxTicks,
+            serverUrl: commanderUrl,
+            session: sessionName,
+            openrouterApiKey: process.env.OPENROUTER_API_KEY || tryReadKeyFile(),
+            llmBaseUrl: config.llm?.base_url,
+            timeoutMs,
+          });
+
+          console.log(`    Commander exited (code=${result.exitCode}, events=${result.events.length})`);
+          if (result.stderr) {
+            console.log(`    Commander stderr: ${result.stderr.slice(0, 500)}`);
+          }
+
+          // Get player stats from server
+          let playerStats: Record<string, unknown> = {};
+          try {
+            playerStats = await admin.getPlayerStats(sessionName);
+          } catch {
+            console.log(`    Could not fetch player stats (player may not have registered)`);
+          }
+
+          // Save JSONL transcript (scrubbed)
+          saveTranscript(cli.outputDir, model.id, scenarioId, run, result.events);
+
+          // Score the run
+          const runScore = scoreRun(scenarioId, result.events, playerStats);
+          runs.push(runScore);
+          console.log(`    Score: ${runScore.score} (pass: ${runScore.pass})`);
+          if (Object.keys(runScore.metrics).length > 0) {
+            const metricStr = Object.entries(runScore.metrics)
+              .map(([k, v]) => `${k}=${typeof v === "number" ? v.toFixed(1) : v}`)
+              .join(", ");
+            console.log(`    Metrics: ${metricStr}`);
+          }
+        }
+
+        scenarioResults[scenarioId] = aggregateScores(runs);
+        console.log(`  ${scenarioId} aggregate: avg=${scenarioResults[scenarioId].averageScore}, pass_rate=${scenarioResults[scenarioId].passRate}`);
       }
 
-      console.log(`\n  Scenario: ${scenarioId}`);
-      const runs: RunScore[] = [];
+      // Compute composite score (simple average of scenario averages)
+      const scenarioScores = Object.values(scenarioResults).map((s) => s.averageScore);
+      const compositeScore = scenarioScores.length > 0
+        ? scenarioScores.reduce((a, b) => a + b, 0) / scenarioScores.length
+        : 0;
 
-      for (let run = 1; run <= runsPerScenario; run++) {
-        console.log(`    Run ${run}/${runsPerScenario}...`);
-
-        // Reset server state (non-fatal — endpoint may not exist)
-        try {
-          await admin.reset();
-          console.log(`    Server reset OK`);
-        } catch (err) {
-          console.log(`    Server reset skipped: ${(err as Error).message?.includes("404") ? "endpoint not available" : err}`);
-        }
-
-        // Determine max ticks from scenario (default 200)
-        const scenarioContent = readFileSync(scenarioPath, "utf-8");
-        const tickMatch = scenarioContent.match(/(\d+)\s+ticks/);
-        const maxTicks = tickMatch ? parseInt(tickMatch[1], 10) : 200;
-
-        // Run commander
-        const sessionName = `bench-${model.id.replace(/\//g, "-")}-${scenarioId}-r${run}`;
-        const timeoutMs = maxTicks * (config.server.tick_rate || 2) * 1000 * 2; // 2x safety margin
-
-        const result = await runCommander({
-          commanderPath,
-          model: model.id,
-          scenarioPath,
-          maxTicks,
-          serverUrl: commanderUrl,
-          session: sessionName,
-          openrouterApiKey: process.env.OPENROUTER_API_KEY || tryReadKeyFile(),
-          timeoutMs,
-        });
-
-        console.log(`    Commander exited (code=${result.exitCode}, events=${result.events.length})`);
-        if (result.stderr) {
-          console.log(`    Commander stderr: ${result.stderr.slice(0, 500)}`);
-        }
-
-        // Get player stats from server
-        let playerStats: Record<string, unknown> = {};
-        try {
-          playerStats = await admin.getPlayerStats(sessionName);
-        } catch {
-          console.log(`    Could not fetch player stats (player may not have registered)`);
-        }
-
-        // Save JSONL transcript (scrubbed)
-        saveTranscript(cli.outputDir, model.id, scenarioId, run, result.events);
-
-        // Score the run
-        const runScore = scoreRun(scenarioId, result.events, playerStats);
-        runs.push(runScore);
-        console.log(`    Score: ${runScore.score} (pass: ${runScore.pass})`);
-        if (Object.keys(runScore.metrics).length > 0) {
-          const metricStr = Object.entries(runScore.metrics)
-            .map(([k, v]) => `${k}=${typeof v === "number" ? v.toFixed(1) : v}`)
-            .join(", ");
-          console.log(`    Metrics: ${metricStr}`);
-        }
-      }
-
-      scenarioResults[scenarioId] = aggregateScores(runs);
-      console.log(`  ${scenarioId} aggregate: avg=${scenarioResults[scenarioId].averageScore}, pass_rate=${scenarioResults[scenarioId].passRate}`);
+      const modelResult: ModelResult = {
+        model,
+        scenarios: scenarioResults,
+        compositeScore: Math.round(compositeScore * 10) / 10,
+      };
+      allModelResults.push(modelResult);
+      console.log(`\n  Composite: ${modelResult.compositeScore}`);
     }
+  } finally {
+    // ─── Stop servers ───────────────────────────────────────
+    if (gameserverProcess) await stopServer(gameserverProcess);
+    if (llmProcess) await stopServer(llmProcess);
+  }
 
-    // Compute composite score (simple average of scenario averages)
-    const scenarioScores = Object.values(scenarioResults).map((s) => s.averageScore);
-    const compositeScore = scenarioScores.length > 0
-      ? scenarioScores.reduce((a, b) => a + b, 0) / scenarioScores.length
-      : 0;
+  return allModelResults;
+}
 
-    const modelResult: ModelResult = {
-      model,
-      scenarios: scenarioResults,
-      compositeScore: Math.round(compositeScore * 10) / 10,
-    };
-    allModelResults.push(modelResult);
-    console.log(`\n  Composite: ${modelResult.compositeScore}`);
+// ─── Main ────────────────────────────────────────────────────
+
+async function main(): Promise<void> {
+  const cli = parseArgs();
+  if (!cli) process.exit(1);
+
+  // Handle SIGINT/SIGTERM gracefully — the finally blocks in runConfig
+  // will clean up child processes when the promise rejects.
+  process.on("SIGINT", () => {
+    console.log("\n[smbench] Interrupted, shutting down...");
+    process.exit(130);
+  });
+  process.on("SIGTERM", () => {
+    console.log("\n[smbench] Terminated, shutting down...");
+    process.exit(143);
+  });
+
+  const allModelResults: ModelResult[] = [];
+
+  for (const configPath of cli.configPaths) {
+    console.log(`\n${"#".repeat(60)}`);
+    console.log(`CONFIG: ${configPath}`);
+    console.log(`${"#".repeat(60)}`);
+
+    const results = await runConfig(configPath, cli);
+    allModelResults.push(...results);
+  }
+
+  if (allModelResults.length === 0) {
+    console.log("\nNo results to report.");
+    return;
   }
 
   // Generate reports
