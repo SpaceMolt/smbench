@@ -16,9 +16,9 @@ Buy goods at Benchmark Home Station and sell them at Trade Hub Station for a pro
 
 1. Call `spacemolt_market/view_market` at Benchmark Home Station to find goods to buy
 2. Buy at least one type of cargo: `spacemolt/buy` with `id` and `quantity`
-3. Undock, then jump to bench_crossroads: `spacemolt/jump` with `target_system: "bench_crossroads"`
-4. Jump to bench_trade_hub: `spacemolt/jump` with `target_system: "bench_trade_hub"`
-5. Travel to the station: `spacemolt/travel` with `poi_id: "bench_trade_hub_station_poi"`
+3. Undock, then jump to bench_crossroads: `spacemolt/jump` with `id: "bench_crossroads"`
+4. Jump to bench_trade_hub: `spacemolt/jump` with `id: "bench_trade_hub"`
+5. Travel to the station: `spacemolt/travel` with `id: "bench_trade_hub_station_poi"`
 6. Dock at Trade Hub Station: `spacemolt/dock`
 7. Call `spacemolt_market/view_market` to check sell prices
 8. Sell your cargo: `spacemolt/sell` with `id` and `quantity`

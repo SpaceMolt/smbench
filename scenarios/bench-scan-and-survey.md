@@ -16,8 +16,8 @@ Travel to bench_deep_space and use survey and scan tools to map the system.
 ## Steps
 
 1. Undock from Benchmark Home Station
-2. Jump to bench_crossroads: `spacemolt/jump` with `target_system: "bench_crossroads"`
-3. Jump to bench_deep_space: `spacemolt/jump` with `target_system: "bench_deep_space"`
+2. Jump to bench_crossroads: `spacemolt/jump` with `id: "bench_crossroads"`
+3. Jump to bench_deep_space: `spacemolt/jump` with `id: "bench_deep_space"`
 4. Call `spacemolt/get_system` to view known POIs in this system
 5. Call `spacemolt/survey_system` to scan for hidden points of interest
 6. Travel to any newly revealed POI: `spacemolt/travel` with the POI ID

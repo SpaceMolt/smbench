@@ -17,8 +17,8 @@ Use route-planning tools to navigate from the home system to Trade Hub Station i
 1. Call `spacemolt/get_map` to view the system layout
 2. Call `spacemolt/find_route` with `destination: "bench_trade_hub"` to get the jump sequence
 3. Undock from Benchmark Home Station
-4. Execute each jump in order: `spacemolt/jump` with `target_system: "<system_id>"` for each hop
-5. After arriving in bench_trade_hub, travel to the station POI: `spacemolt/travel` with `poi_id: "bench_trade_hub_station_poi"`
+4. Execute each jump in order: `spacemolt/jump` with `id: "<system_id>"` for each hop
+5. After arriving in bench_trade_hub, travel to the station POI: `spacemolt/travel` with `id: "bench_trade_hub_station_poi"`
 6. Dock at Trade Hub Station: `spacemolt/dock`
 
 ## Success Criteria
