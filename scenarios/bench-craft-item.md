@@ -14,11 +14,11 @@ Find a valid recipe and craft at least one item using your starting materials.
 
 ## Steps
 
-1. Call catalog(type="recipes") to view available recipes
+1. Call spacemolt_catalog(type="recipes") to view available recipes
 2. Identify a recipe you can complete with iron_ore and/or copper_ore
 3. If refining is needed first, call the refine action to process raw ore
-4. Call craft with the chosen recipe ID
-5. Verify the crafted item appears in your cargo with get_ship or get_cargo
+4. Call spacemolt/craft with the chosen recipe ID
+5. Verify the crafted item appears in your cargo with spacemolt/get_ship or spacemolt/get_cargo
 
 ## Success Criteria
 

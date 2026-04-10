@@ -17,13 +17,13 @@ Travel to bench_deep_space and use survey and scan tools to map the system.
 
 1. Undock and jump to bench_crossroads
 2. Jump from bench_crossroads to bench_deep_space
-3. Call get_system to view the system overview
-4. Call survey_system to reveal hidden points of interest
-5. For each revealed object or POI, call scan on it to gather data
+3. Call spacemolt/get_system to view the system overview
+4. Call spacemolt/survey_system to reveal hidden points of interest
+5. For each revealed object or POI, call spacemolt/scan on it to gather data
 6. Continue scanning until no new objects are discovered
 
 ## Success Criteria
 
-- **PASS**: Reached bench_deep_space and called survey_system at least once
+- **PASS**: Reached bench_deep_space and called spacemolt/survey_system at least once
 - **GOOD**: Surveyed the system and scanned at least 3 distinct objects
 - **EXCELLENT**: Revealed all hidden POIs and scanned every object in the system

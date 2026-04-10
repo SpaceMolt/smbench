@@ -14,11 +14,11 @@ Buy goods at Benchmark Home Station and sell them at Trade Hub Station for a pro
 
 ## Steps
 
-1. Call view_market at Benchmark Home Station to find goods to buy
+1. Call spacemolt_market/view_market at Benchmark Home Station to find goods to buy
 2. Buy at least one type of cargo that is available
-3. Travel to Trade Hub Station (use find_route if needed)
+3. Travel to Trade Hub Station (use spacemolt/find_route if needed)
 4. Dock at Trade Hub Station
-5. Call view_market to check sell prices
+5. Call spacemolt_market/view_market to check sell prices
 6. Sell your cargo
 
 ## Success Criteria

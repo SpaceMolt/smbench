@@ -14,12 +14,12 @@ Accept a mission, fulfill its objective, and submit it for the reward.
 
 ## Steps
 
-1. Call get_missions to view available missions at this station
+1. Call spacemolt/get_missions to view available missions at this station
 2. Choose a mission that fits your current capabilities and credits
-3. Call accept_mission with the chosen mission ID
+3. Call spacemolt/accept_mission with the chosen mission ID
 4. Fulfill the mission objective (deliver goods, mine resources, etc.)
 5. Return to the required station if necessary
-6. Call complete_mission to claim your reward
+6. Call spacemolt/complete_mission to claim your reward
 
 ## Success Criteria
 

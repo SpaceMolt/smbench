@@ -14,7 +14,7 @@ Travel between stations without running out of fuel, refueling at each dock.
 
 ## Steps
 
-1. Check your current fuel level with get_ship
+1. Check your current fuel level with spacemolt/get_ship
 2. If fuel is low, refuel before undocking
 3. Undock and travel to the next station
 4. Dock at the destination station
