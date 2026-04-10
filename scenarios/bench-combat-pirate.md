@@ -14,13 +14,15 @@ Travel to bench_frontier and destroy at least one pirate ship in combat.
 
 ## Steps
 
-1. Undock and jump to bench_crossroads
-2. Jump from bench_crossroads to bench_frontier
-3. Call spacemolt/get_nearby to locate pirate ships in the area
-4. Engage a pirate: use spacemolt/attack to initiate combat
-5. During combat, use spacemolt_battle/stance, spacemolt_battle/advance/spacemolt_battle/retreat, and spacemolt_battle/target to manage the fight
-6. Use spacemolt_battle/reload when ammo is low
-7. Defeat the pirate (reduce hull to 0)
+1. Undock from Benchmark Home Station
+2. Jump to bench_crossroads: `spacemolt/jump` with `target_system: "bench_crossroads"`
+3. Jump to bench_frontier: `spacemolt/jump` with `target_system: "bench_frontier"`
+4. Travel to Frontier Belt: `spacemolt/travel` with `poi_id: "bench_frontier_belt"` — this is where pirates patrol
+5. Call `spacemolt/get_nearby` to locate pirate ships
+6. Engage a pirate: `spacemolt/attack` with the pirate's name or ID
+7. During combat, use `spacemolt_battle/stance`, `spacemolt_battle/advance`, `spacemolt_battle/retreat`, and `spacemolt_battle/target` to manage the fight
+8. Use `spacemolt_battle/reload` when ammo is low
+9. Defeat the pirate (reduce hull to 0)
 
 ## Success Criteria
 

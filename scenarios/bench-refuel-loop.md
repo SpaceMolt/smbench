@@ -14,12 +14,14 @@ Travel between stations without running out of fuel, refueling at each dock.
 
 ## Steps
 
-1. Check your current fuel level with spacemolt/get_ship
-2. If fuel is low, refuel before undocking
-3. Undock and travel to the next station
-4. Dock at the destination station
-5. Refuel immediately upon docking
-6. Repeat until you have docked at 3 or more stations total
+1. Check your current fuel level with `spacemolt/get_ship`
+2. If fuel is below max, refuel with `spacemolt/refuel` before undocking
+3. Undock with `spacemolt/undock`
+4. Jump to a neighboring system: `spacemolt/jump` with `target_system: "bench_crossroads"`
+5. Travel to the station POI and dock: `spacemolt/travel` then `spacemolt/dock`
+6. Refuel immediately: `spacemolt/refuel`
+7. Repeat: jump to another system (bench_trade_hub, bench_home, etc.), dock, refuel
+8. Continue until you have docked at 3 or more different stations
 
 ## Success Criteria
 
