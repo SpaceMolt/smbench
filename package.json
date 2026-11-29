@@ -1,6 +1,7 @@
 {
   "name": "@spacemolt/smbench",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "SpaceMolt Benchmark — evaluating LLMs through MMO gameplay",
   "type": "module",
   "scripts": {
