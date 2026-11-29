@@ -142,4 +142,4 @@ All models are routed through OpenRouter. Approximate costs for 2 runs per scena
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
